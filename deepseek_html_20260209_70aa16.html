@@ -1,0 +1,1645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ICU Dose Calculator | Bedside Medical Tool</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* CSS Variables for Theming */
+        :root {
+            --primary: #0d9488;
+            --primary-dark: #0f766e;
+            --secondary: #0369a1;
+            --danger: #dc2626;
+            --warning: #d97706;
+            --success: #16a34a;
+            --text: #f8fafc;
+            --text-secondary: #cbd5e1;
+            --bg: #0f172a;
+            --bg-card: #1e293b;
+            --bg-input: #334155;
+            --border: #475569;
+            --shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            --radius: 8px;
+            --transition: all 0.3s ease;
+        }
+        
+        .light-mode {
+            --primary: #0891b2;
+            --primary-dark: #0e7490;
+            --secondary: #0284c7;
+            --danger: #b91c1c;
+            --warning: #ea580c;
+            --success: #15803d;
+            --text: #1e293b;
+            --text-secondary: #475569;
+            --bg: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-input: #f1f5f9;
+            --border: #cbd5e1;
+            --shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        
+        /* Base Styles */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            transition: var(--transition);
+            padding-bottom: 80px; /* Space for bottom nav */
+            padding-top: 120px; /* Space for patient bar */
+        }
+        
+        /* Patient Profile Bar */
+        .patient-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            background-color: var(--bg-card);
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+            z-index: 1000;
+            box-shadow: var(--shadow);
+        }
+        
+        .patient-bar h2 {
+            font-size: 18px;
+            margin-bottom: 10px;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .patient-bar h2 i {
+            font-size: 20px;
+        }
+        
+        .patient-inputs {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            gap: 10px;
+        }
+        
+        .patient-input {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .patient-input label {
+            font-size: 12px;
+            margin-bottom: 4px;
+            color: var(--text-secondary);
+        }
+        
+        .patient-input input, .patient-input select {
+            padding: 8px 10px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            background-color: var(--bg-input);
+            color: var(--text);
+            font-size: 14px;
+        }
+        
+        /* Theme Toggle */
+        .theme-toggle {
+            position: fixed;
+            top: 16px;
+            right: 16px;
+            z-index: 1001;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: var(--shadow);
+        }
+        
+        /* Tab Navigation */
+        .tab-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background-color: var(--bg-card);
+            border-top: 1px solid var(--border);
+            display: flex;
+            overflow-x: auto;
+            z-index: 999;
+            padding: 8px 0;
+        }
+        
+        .tab-button {
+            flex: 1;
+            min-width: 80px;
+            padding: 12px 8px;
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        
+        .tab-button i {
+            font-size: 18px;
+        }
+        
+        .tab-button.active {
+            color: var(--primary);
+            border-top: 2px solid var(--primary);
+        }
+        
+        /* Tab Content */
+        .tab-content {
+            display: none;
+            padding: 20px 16px;
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        .module-title {
+            font-size: 22px;
+            margin-bottom: 16px;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .module-title i {
+            font-size: 24px;
+        }
+        
+        /* Calculator Card */
+        .calculator-card {
+            background-color: var(--bg-card);
+            border-radius: var(--radius);
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: var(--shadow);
+        }
+        
+        .calculator-title {
+            font-size: 18px;
+            margin-bottom: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .form-group {
+            margin-bottom: 16px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 6px;
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+        
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            background-color: var(--bg-input);
+            color: var(--text);
+            font-size: 16px;
+        }
+        
+        .form-row {
+            display: flex;
+            gap: 12px;
+        }
+        
+        .form-row .form-group {
+            flex: 1;
+        }
+        
+        /* Range Slider */
+        .range-slider {
+            width: 100%;
+            margin: 10px 0;
+        }
+        
+        .range-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 4px;
+            font-size: 14px;
+        }
+        
+        .range-values {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-top: 4px;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        /* Result Card */
+        .result-card {
+            background-color: var(--primary);
+            color: white;
+            border-radius: var(--radius);
+            padding: 24px;
+            margin-top: 20px;
+            text-align: center;
+            box-shadow: var(--shadow);
+        }
+        
+        .result-value {
+            font-size: 40px;
+            font-weight: bold;
+            font-family: 'Courier New', monospace;
+            margin-bottom: 8px;
+        }
+        
+        .result-unit {
+            font-size: 20px;
+            opacity: 0.9;
+        }
+        
+        .result-note {
+            font-size: 14px;
+            margin-top: 12px;
+            opacity: 0.9;
+        }
+        
+        /* Warning & Caution */
+        .warning {
+            color: var(--danger);
+            font-weight: bold;
+            margin-top: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .caution {
+            color: var(--warning);
+            font-weight: bold;
+            margin-top: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        /* Drug Table */
+        .drug-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 16px;
+            font-size: 14px;
+        }
+        
+        .drug-table th {
+            background-color: var(--primary);
+            color: white;
+            padding: 12px 8px;
+            text-align: left;
+        }
+        
+        .drug-table td {
+            padding: 10px 8px;
+            border-bottom: 1px solid var(--border);
+            vertical-align: top;
+        }
+        
+        .drug-table tr:nth-child(even) {
+            background-color: rgba(255, 255, 255, 0.05);
+        }
+        
+        .light-mode .drug-table tr:nth-child(even) {
+            background-color: rgba(0, 0, 0, 0.03);
+        }
+        
+        /* Action Buttons */
+        .btn {
+            padding: 14px 20px;
+            border: none;
+            border-radius: 4px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            margin-top: 10px;
+        }
+        
+        .btn-primary {
+            background-color: var(--primary);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background-color: var(--primary-dark);
+        }
+        
+        .btn-secondary {
+            background-color: var(--secondary);
+            color: white;
+        }
+        
+        /* Formula Display */
+        .formula-card {
+            background-color: var(--bg-input);
+            border-radius: var(--radius);
+            padding: 16px;
+            margin-bottom: 16px;
+            font-family: 'Courier New', monospace;
+            font-size: 16px;
+        }
+        
+        .formula-result {
+            font-size: 18px;
+            font-weight: bold;
+            margin-top: 8px;
+            color: var(--primary);
+        }
+        
+        /* Info Box */
+        .info-box {
+            background-color: var(--secondary);
+            color: white;
+            padding: 12px 16px;
+            border-radius: var(--radius);
+            margin-bottom: 16px;
+            font-size: 14px;
+        }
+        
+        .info-box.warning {
+            background-color: var(--danger);
+        }
+        
+        .info-box.caution {
+            background-color: var(--warning);
+        }
+        
+        /* Source Reference */
+        .source-ref {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-top: 8px;
+            font-style: italic;
+        }
+        
+        /* Disclaimer */
+        .disclaimer {
+            background-color: var(--danger);
+            color: white;
+            padding: 16px;
+            text-align: center;
+            font-size: 14px;
+            margin-top: 30px;
+            border-radius: var(--radius);
+        }
+        
+        /* Responsive */
+        @media (min-width: 768px) {
+            .patient-inputs {
+                grid-template-columns: repeat(6, 1fr);
+            }
+            
+            body {
+                padding-top: 100px;
+            }
+            
+            .patient-bar {
+                padding: 10px 30px;
+            }
+            
+            .tab-nav {
+                padding: 0;
+            }
+            
+            .tab-button {
+                flex-direction: row;
+                justify-content: center;
+                gap: 10px;
+                font-size: 14px;
+                min-width: 120px;
+            }
+            
+            .tab-content {
+                padding: 30px;
+            }
+            
+            .drug-table {
+                font-size: 14px;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .patient-inputs {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .form-row {
+                flex-direction: column;
+                gap: 0;
+            }
+            
+            .drug-table {
+                font-size: 12px;
+            }
+            
+            .drug-table th,
+            .drug-table td {
+                padding: 8px 4px;
+            }
+        }
+        
+        /* Quick Reference Button */
+        .quick-ref-btn {
+            background: none;
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            padding: 8px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: var(--transition);
+        }
+        
+        .quick-ref-btn:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+    </style>
+</head>
+<body>
+    <!-- Patient Profile Bar -->
+    <div class="patient-bar">
+        <h2><i class="fas fa-user-injured"></i> Patient Profile</h2>
+        <div class="patient-inputs">
+            <div class="patient-input">
+                <label for="weight">Weight (kg)</label>
+                <input type="number" id="weight" value="70" min="20" max="300">
+            </div>
+            <div class="patient-input">
+                <label for="height">Height (cm)</label>
+                <input type="number" id="height" value="170" min="100" max="250">
+            </div>
+            <div class="patient-input">
+                <label for="sex">Sex</label>
+                <select id="sex">
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                </select>
+            </div>
+            <div class="patient-input">
+                <label for="age">Age (years)</label>
+                <input type="number" id="age" value="55" min="18" max="120">
+            </div>
+            <div class="patient-input">
+                <label for="scr">Serum Creatinine (mg/dL)</label>
+                <input type="number" id="scr" value="1.0" step="0.1" min="0.1" max="15">
+            </div>
+            <div class="patient-input">
+                <label for="albumin">Albumin (g/dL)</label>
+                <input type="number" id="albumin" value="3.5" step="0.1" min="1" max="6">
+            </div>
+        </div>
+    </div>
+    
+    <!-- Theme Toggle -->
+    <button class="theme-toggle" id="themeToggle">
+        <i class="fas fa-moon"></i>
+    </button>
+    
+    <!-- Tab Navigation -->
+    <nav class="tab-nav">
+        <button class="tab-button active" data-tab="vasopressors">
+            <i class="fas fa-heartbeat"></i>
+            <span>Vaso/Inotropes</span>
+        </button>
+        <button class="tab-button" data-tab="sedation">
+            <i class="fas fa-bed"></i>
+            <span>Sedation/Analgesia</span>
+        </button>
+        <button class="tab-button" data-tab="rsa">
+            <i class="fas fa-lungs"></i>
+            <span>RSI & Airway</span>
+        </button>
+        <button class="tab-button" data-tab="anticoagulation">
+            <i class="fas fa-tint"></i>
+            <span>Anticoagulation</span>
+        </button>
+        <button class="tab-button" data-tab="antibiotics">
+            <i class="fas fa-bacteria"></i>
+            <span>Antibiotics</span>
+        </button>
+        <button class="tab-button" data-tab="electrolytes">
+            <i class="fas fa-flask"></i>
+            <span>Electrolytes</span>
+        </button>
+        <button class="tab-button" data-tab="formulas">
+            <i class="fas fa-calculator"></i>
+            <span>Formulas</span>
+        </button>
+    </nav>
+    
+    <!-- Tab Contents -->
+    <main>
+        <!-- Vasopressors & Inotropes -->
+        <section id="vasopressors" class="tab-content active">
+            <h1 class="module-title"><i class="fas fa-heartbeat"></i> Vasopressors & Inotropes</h1>
+            
+            <div class="info-box">
+                <i class="fas fa-info-circle"></i> <strong>First-line for septic shock:</strong> Norepinephrine. Add vasopressin for refractory shock. Central line preferred for vasopressors.
+            </div>
+            
+            <div class="calculator-card">
+                <h2 class="calculator-title">Norepinephrine Calculator</h2>
+                
+                <div class="form-group">
+                    <label for="neConcentration">Concentration</label>
+                    <select id="neConcentration">
+                        <option value="0.016">4 mg / 250 mL (0.016 mg/mL)</option>
+                        <option value="0.008">4 mg / 500 mL (0.008 mg/mL)</option>
+                        <option value="0.032">8 mg / 250 mL (0.032 mg/mL)</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="neDose">Desired Dose (µg/kg/min)</label>
+                    <input type="number" id="neDose" value="0.1" step="0.01" min="0.01" max="3">
+                </div>
+                
+                <div class="range-label">
+                    <span>Typical Range: 0.05–0.3 µg/kg/min</span>
+                </div>
+                <input type="range" class="range-slider" id="neSlider" min="0.01" max="0.5" step="0.01" value="0.1">
+                <div class="range-values">
+                    <span>Start: 0.01–0.1 µg/kg/min</span>
+                    <span>Max: Titrate to MAP ≥65</span>
+                </div>
+                
+                <button class="btn btn-primary" id="calculateNE">
+                    <i class="fas fa-calculator"></i> Calculate Infusion Rate
+                </button>
+                
+                <div class="result-card">
+                    <div class="result-value" id="neResult">26.3</div>
+                    <div class="result-unit">mL/hr</div>
+                    <div class="result-note">Based on patient weight: <span id="weightDisplay">70</span> kg</div>
+                </div>
+                
+                <div class="source-ref">
+                    <i class="fas fa-book"></i> Surviving Sepsis 2021; EMCrit IBCC Shock; WikEM dosing
+                </div>
+            </div>
+            
+            <div class="calculator-card">
+                <h2 class="calculator-title">Vasopressors Quick Reference</h2>
+                
+                <table class="drug-table">
+                    <thead>
+                        <tr>
+                            <th>Drug</th>
+                            <th>Dose Range</th>
+                            <th>Key Notes</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Norepinephrine</strong></td>
+                            <td>0.01–0.1 µg/kg/min start<br>0.05–0.3 µg/kg/min typical<br>Titrate to MAP ≥65</td>
+                            <td>First-line for septic shock. Central line preferred. Treat extravasation with phentolamine.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Vasopressin</strong></td>
+                            <td>0.01–0.04 units/min (fixed)</td>
+                            <td>Add to norepinephrine. Avoid >0.04 units/min (ischemia risk). Weaning order may affect BP.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Epinephrine</strong></td>
+                            <td>0.01–0.5 µg/kg/min<br>(or 1–40 µg/min)</td>
+                            <td>Useful when β activity desired. Watch for tachyarrhythmias and lactate rise.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Phenylephrine</strong></td>
+                            <td>20–400 µg/min<br>(0.25–5 µg/kg/min)</td>
+                            <td>Consider if NE causes tachyarrhythmia. Pure α-agonist.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Dobutamine</strong></td>
+                            <td>2–20 µg/kg/min<br>(often 2–10)</td>
+                            <td>Inotrope for cardiogenic/low-output states. May decrease BP.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Milrinone</strong></td>
+                            <td>0.125–0.75 µg/kg/min<br>Avoid bolus in shock</td>
+                            <td>Inodilator; hypotension risk. Useful in RV failure/pulmonary HTN. Renal adjustment needed.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Dopamine</strong></td>
+                            <td>5–20 µg/kg/min</td>
+                            <td>Rarely first-line. Arrhythmias. No renal-dose benefit at low dose.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        
+        <!-- Sedation & Analgesia -->
+        <section id="sedation" class="tab-content">
+            <h1 class="module-title"><i class="fas fa-bed"></i> Sedation & Analgesia</h1>
+            
+            <div class="info-box">
+                <i class="fas fa-info-circle"></i> <strong>PADIS guidelines:</strong> Analgesia-first approach. Monitor for tolerance and accumulation with long-term infusions.
+            </div>
+            
+            <div class="calculator-card">
+                <h2 class="calculator-title">Propofol Infusion Calculator</h2>
+                
+                <div class="form-group">
+                    <label for="propofolDose">Desired Dose (µg/kg/min)</label>
+                    <input type="number" id="propofolDose" value="30" step="5" min="5" max="80">
+                </div>
+                
+                <div class="range-label">
+                    <span>Typical Range: 5–80 µg/kg/min</span>
+                </div>
+                <input type="range" class="range-slider" id="propofolSlider" min="5" max="80" step="5" value="30">
+                <div class="range-values">
+                    <span>Light sedation: 5–20</span>
+                    <span>Deep sedation: 30–80</span>
+                </div>
+                
+                <div class="info-box caution">
+                    <i class="fas fa-exclamation-triangle"></i> PRIS (Propofol Infusion Syndrome) risk at high doses (>80 µg/kg/min) or prolonged duration (>48h)
+                </div>
+                
+                <div class="form-group">
+                    <label for="propofolConc">Concentration</label>
+                    <select id="propofolConc">
+                        <option value="10">10 mg/mL (1%)</option>
+                        <option value="20">20 mg/mL (2%)</option>
+                    </select>
+                </div>
+                
+                <button class="btn btn-primary" id="calculatePropofol">
+                    <i class="fas fa-calculator"></i> Calculate Infusion Rate
+                </button>
+                
+                <div class="result-card">
+                    <div class="result-value" id="propofolResult">12.6</div>
+                    <div class="result-unit">mL/hr</div>
+                    <div class="result-note">Monitor BP, triglycerides</div>
+                </div>
+            </div>
+            
+            <div class="calculator-card">
+                <h2 class="calculator-title">Sedation & Analgesia Quick Reference</h2>
+                
+                <table class="drug-table">
+                    <thead>
+                        <tr>
+                            <th>Drug</th>
+                            <th>Dose Range</th>
+                            <th>Key Notes</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Fentanyl (IV)</strong></td>
+                            <td>Intermittent: 25–100 µg q15–30 min PRN<br>Infusion: 0–200+ µg/h</td>
+                            <td>Analgesia-first per PADIS. Watch for tolerance/accumulation.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Propofol</strong></td>
+                            <td>5–80 µg/kg/min</td>
+                            <td>First-line sedative. Monitor BP/TGs. PRIS risk at high dose/long duration.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Dexmedetomidine</strong></td>
+                            <td>0.2–1.5 µg/kg/h (avoid bolus)</td>
+                            <td>Favors light sedation. Bradycardia/hypotension risk.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Midazolam</strong></td>
+                            <td>1–5 mg IV PRN or infusion per protocol</td>
+                            <td>Reserve for specific indications. Higher delirium risk than non-benzos.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Quetiapine</strong><br>(delirium adjunct)</td>
+                            <td>25–50 mg PO q12h<br>Titrate up to 400 mg/day</td>
+                            <td>Use for hyperactive delirium preventing extubation. Non-pharmacologic bundle first. Monitor QTc.</td>
+                        </tr>
+                    </tbody>
+                </table>
+                
+                <div class="source-ref">
+                    <i class="fas fa-book"></i> VUMC PAD guideline; SCCM PADIS 2018/2025; SurgicalCriticalCare.net Sedation 2022
+                </div>
+            </div>
+        </section>
+        
+        <!-- RSI & Airway -->
+        <section id="rsa" class="tab-content">
+            <h1 class="module-title"><i class="fas fa-lungs"></i> Rapid Sequence Intubation</h1>
+            
+            <div class="info-box">
+                <i class="fas fa-info-circle"></i> <strong>SCCM RSI Guideline 2023:</strong> Consider patient factors for induction agent selection. Ensure post-intubation sedation.
+            </div>
+            
+            <div class="calculator-card">
+                <h2 class="calculator-title">RSI Drug Calculator</h2>
+                
+                <div class="form-group">
+                    <label for="rsiDrug">Select RSI Drug</label>
+                    <select id="rsiDrug">
+                        <option value="etomidate">Etomidate</option>
+                        <option value="ketamine">Ketamine</option>
+                        <option value="rocuronium">Rocuronium</option>
+                        <option value="succinylcholine">Succinylcholine</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="rsiDose">Dose (mg/kg)</label>
+                    <input type="number" id="rsiDose" value="0.3" step="0.1" min="0.1" max="2">
+                </div>
+                
+                <button class="btn btn-primary" id="calculateRSI">
+                    <i class="fas fa-calculator"></i> Calculate Dose
+                </button>
+                
+                <div class="result-card">
+                    <div class="result-value" id="rsiResult">21.0</div>
+                    <div class="result-unit">mg</div>
+                    <div class="result-note">For patient weight: <span id="weightDisplay3">70</span> kg</div>
+                </div>
+            </div>
+            
+            <div class="calculator-card">
+                <h2 class="calculator-title">RSI Drugs Quick Reference</h2>
+                
+                <table class="drug-table">
+                    <thead>
+                        <tr>
+                            <th>Drug</th>
+                            <th>Dose</th>
+                            <th>Key Notes</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Etomidate</strong></td>
+                            <td>0.2–0.3 mg/kg IV</td>
+                            <td>Hemodynamically neutral. Transient adrenal suppression.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Ketamine</strong></td>
+                            <td>1–2 mg/kg IV</td>
+                            <td>Bronchodilation. Can cause hypotension in catecholamine-depleted shock.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Rocuronium</strong></td>
+                            <td>1.0–1.2 mg/kg IV</td>
+                            <td>Onset ~60 s. Ensure post-intubation sedation. Consider sugammadex availability.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Succinylcholine</strong></td>
+                            <td>1.5 mg/kg IV</td>
+                            <td>Avoid with hyperkalemia risk, neuromuscular disease, burns/crush, MH, etc.</td>
+                        </tr>
+                    </tbody>
+                </table>
+                
+                <div class="source-ref">
+                    <i class="fas fa-book"></i> VUMC RSI 2022; SCCM RSI Guideline 2023
+                </div>
+            </div>
+        </section>
+        
+        <!-- Anticoagulation -->
+        <section id="anticoagulation" class="tab-content">
+            <h1 class="module-title"><i class="fas fa-tint"></i> Anticoagulation</h1>
+            
+            <div class="info-box">
+                <i class="fas fa-info-circle"></i> <strong>VTE Prophylaxis:</strong> Choose agent based on renal function, obesity, and bleeding risk.
+            </div>
+            
+            <div class="calculator-card">
+                <h2 class="calculator-title">Heparin Infusion Calculator</h2>
+                
+                <div class="form-group">
+                    <label for="heparinProtocol">Protocol</label>
+                    <select id="heparinProtocol">
+                        <option value="standard">Standard VTE Prophylaxis</option>
+                        <option value="therapeutic">Therapeutic Anticoagulation</option>
+                        <option value="obese">Obese Patient (BMI >40)</option>
+                    </select>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="heparinUnits">Heparin Units</label>
+                        <input type="number" id="heparinUnits" value="25000" step="5000">
+                    </div>
+                    <div class="form-group">
+                        <label for="heparinVolume">Diluent Volume (mL)</label>
+                        <input type="number" id="heparinVolume" value="250" step="50">
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="heparinRate">Desired Rate (units/hr)</label>
+                    <input type="number" id="heparinRate" value="1000" step="100">
+                </div>
+                
+                <button class="btn btn-primary" id="calculateHeparin">
+                    <i class="fas fa-calculator"></i> Calculate Infusion Rate
+                </button>
+                
+                <div class="result-card">
+                    <div class="result-value" id="heparinResult">10.0</div>
+                    <div class="result-unit">mL/hr</div>
+                    <div class="result-note">Concentration: 100 units/mL</div>
+                </div>
+            </div>
+            
+            <div class="calculator-card">
+                <h2 class="calculator-title">VTE Prophylaxis Quick Reference</h2>
+                
+                <table class="drug-table">
+                    <thead>
+                        <tr>
+                            <th>Drug</th>
+                            <th>Dose</th>
+                            <th>Key Notes</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Unfractionated Heparin</strong></td>
+                            <td>5,000 units SC q8–12h<br>7,500 units q8h in obesity (per protocol)</td>
+                            <td>Preferred if CrCl &lt;30 mL/min or with neuraxial/ESRD considerations.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Enoxaparin (LMWH)</strong></td>
+                            <td>40 mg SC daily<br>Trauma/burn: 30 mg SC q12h</td>
+                            <td>Adjust in renal impairment. Consider anti‑Xa monitoring in obesity or extremes of clearance.</td>
+                        </tr>
+                    </tbody>
+                </table>
+                
+                <div class="source-ref">
+                    <i class="fas fa-book"></i> VUMC SICU guideline 2018; SurgicalCriticalCare 2023
+                </div>
+            </div>
+            
+            <div class="calculator-card">
+                <h2 class="calculator-title">Stress Ulcer Prophylaxis</h2>
+                
+                <table class="drug-table">
+                    <thead>
+                        <tr>
+                            <th>Drug</th>
+                            <th>Dose</th>
+                            <th>Indications</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Famotidine</strong></td>
+                            <td>20 mg IV/PO q12h<br>CrCl &lt;50: 20 mg daily</td>
+                            <td>Use SUP only if indicated: MV >48h, coagulopathy, severe TBI/burns, shock, CLD.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Pantoprazole</strong></td>
+                            <td>40 mg IV/PO daily</td>
+                            <td>De‑escalate when risk resolves. Enteral feeding reduces risk.</td>
+                        </tr>
+                    </tbody>
+                </table>
+                
+                <div class="source-ref">
+                    <i class="fas fa-book"></i> SCCM/ASHP 2024; VUMC SUP protocol
+                </div>
+            </div>
+        </section>
+        
+        <!-- Antibiotics -->
+        <section id="antibiotics" class="tab-content">
+            <h1 class="module-title"><i class="fas fa-bacteria"></i> Antibiotics & Sepsis Management</h1>
+            
+            <div class="info-box">
+                <i class="fas fa-info-circle"></i> <strong>Extended infusion β-lactams:</strong> Improve %T>MIC. Consider for critically ill patients with susceptible pathogens.
+            </div>
+            
+            <div class="calculator-card">
+                <h2 class="calculator-title">Piperacillin-Tazobactam Extended Infusion</h2>
+                
+                <div class="form-group">
+                    <label for="pipTazDose">Dose</label>
+                    <select id="pipTazDose">
+                        <option value="4.5">4.5 g IV q6h as 4-hour EI</option>
+                        <option value="3.375">3.375 g IV q6h intermittent</option>
+                        <option value="4.5q8">4.5 g IV q8h</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="renalFunction">Renal Function</label>
+                    <select id="renalFunction">
+                        <option value="normal">Normal (CrCl >50 mL/min)</option>
+                        <option value="moderate">Moderate (CrCl 20-50)</option>
+                        <option value="severe">Severe (CrCl <20)</option>
+                        <option value="hd">Hemodialysis</option>
+                    </select>
+                </div>
+                
+                <button class="btn btn-secondary" id="calculatePipTaz">
+                    <i class="fas fa-calculator"></i> Calculate Dosing Interval
+                </button>
+                
+                <div class="result-card">
+                    <div class="result-value" id="pipTazResult">q6h</div>
+                    <div class="result-unit">Dosing Interval</div>
+                    <div class="result-note">Administer as 4-hour extended infusion</div>
+                </div>
+                
+                <div class="source-ref">
+                    <i class="fas fa-book"></i> UCSF EI protocol 2024; Drugs.com dosing
+                </div>
+            </div>
+            
+            <div class="calculator-card">
+                <h2 class="calculator-title">Sepsis Management Quick Reference</h2>
+                
+                <table class="drug-table">
+                    <thead>
+                        <tr>
+                            <th>Drug</th>
+                            <th>Dose</th>
+                            <th>Key Notes</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Piperacillin–tazobactam</strong><br>(extended infusion)</td>
+                            <td>4.5 g IV q6–8h as 4‑hour EI<br>Renal adjustment needed</td>
+                            <td>EI improves %T>MIC. Intermittent alternative 3.375 g q6h or 4.5 g q6–8h.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Meropenem</strong></td>
+                            <td>1 g IV q8h<br>2 g q8h for meningitis</td>
+                            <td>Adjust for renal impairment. Prolonged infusion optional per local practice.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Vancomycin</strong><br>(AUC‑guided)</td>
+                            <td>Target AUC/MIC 400–600<br>Use local PK/AUC tools</td>
+                            <td>Trough‑only 15–20 mg/L no longer preferred due to AKI risk.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Hydrocortisone</strong><br>(refractory shock)</td>
+                            <td>200 mg/day IV<br>(50 mg q6h or continuous)</td>
+                            <td>Consider when shock persists despite fluids/pressors. Wean as resolves.</td>
+                        </tr>
+                    </tbody>
+                </table>
+                
+                <div class="source-ref">
+                    <i class="fas fa-book"></i> Surviving Sepsis 2021; ASHP/IDSA 2020 consensus; FDA label/Drugs.com
+                </div>
+            </div>
+        </section>
+        
+        <!-- Electrolytes -->
+        <section id="electrolytes" class="tab-content">
+            <h1 class="module-title"><i class="fas fa-flask"></i> Electrolyte Replacement</h1>
+            
+            <div class="info-box">
+                <i class="fas fa-info-circle"></i> <strong>Correct magnesium first if low:</strong> Hypomagnesemia impairs potassium repletion. Monitor with telemetry for IV rates >10 mEq/h.
+            </div>
+            
+            <div class="calculator-card">
+                <h2 class="calculator-title">Potassium Replacement Calculator</h2>
+                
+                <div class="form-group">
+                    <label for="kLevel">Serum K+ (mEq/L)</label>
+                    <input type="number" id="kLevel" value="3.5" step="0.1" min="2.0" max="7.0">
+                </div>
+                
+                <div class="form-group">
+                    <label for="kRoute">Route</label>
+                    <select id="kRoute">
+                        <option value="peripheral">Peripheral IV (max 10 mEq/h)</option>
+                        <option value="central">Central Line (max 20 mEq/h)</option>
+                        <option value="po">Oral Replacement</option>
+                    </select>
+                </div>
+                
+                <button class="btn btn-primary" id="calculatePotassium">
+                    <i class="fas fa-calculator"></i> Calculate Replacement Dose
+                </button>
+                
+                <div class="result-card">
+                    <div class="result-value" id="kResult">20</div>
+                    <div class="result-unit" id="kUnit">mEq</div>
+                    <div class="result-note" id="kNote">Effect ~ +0.25 mEq/L per 20 mEq (variable)</div>
+                </div>
+            </div>
+            
+            <div class="calculator-card">
+                <h2 class="calculator-title">Electrolyte Replacement Quick Reference</h2>
+                
+                <table class="drug-table">
+                    <thead>
+                        <tr>
+                            <th>Electrolyte</th>
+                            <th>IV Replacement</th>
+                            <th>Key Notes</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Potassium</strong></td>
+                            <td>Peripheral: 10 mEq/h<br>Central: 20 mEq/h with monitoring</td>
+                            <td>Telemetry for rates >10 mEq/h. Correct Mg first if low. Effect ~ +0.25 mEq/L per 20 mEq.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Magnesium</strong></td>
+                            <td>Mild/mod: 4 g over 4 h<br>Severe (≤1.2): 8 g over 8 h<br>Torsades: 2 g over 5–20 min</td>
+                            <td>Limit cumulative dose in renal failure. Poor PO absorption.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Phosphate</strong></td>
+                            <td>K-Phos if K&lt;4.0<br>Na-Phos if K≥4.0<br>15–45 mmol over 2–6 h</td>
+                            <td>Recheck after larger doses. Avoid Ca‑Phos precipitation. Adjust for renal failure.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Calcium gluconate</strong></td>
+                            <td>1–2 g (10–20 mL of 10%) slow IV</td>
+                            <td>For symptomatic hypocalcemia. Do not mix with phosphate/bicarbonate. Correct Mg first if low.</td>
+                        </tr>
+                    </tbody>
+                </table>
+                
+                <div class="source-ref">
+                    <i class="fas fa-book"></i> VUMC electrolyte repletion; Orlando Regional protocol; Medscape MgSO4; FDA label 2017
+                </div>
+            </div>
+            
+            <div class="calculator-card">
+                <h2 class="calculator-title">Other Critical Medications</h2>
+                
+                <table class="drug-table">
+                    <thead>
+                        <tr>
+                            <th>Category</th>
+                            <th>Drug</th>
+                            <th>Dose</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Antiarrhythmics</strong></td>
+                            <td>Amiodarone (IV)</td>
+                            <td>150 mg over 10 min → 1 mg/min × 6h → 0.5 mg/min × 18h</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Antihypertensives</strong></td>
+                            <td>Nicardipine</td>
+                            <td>Start 5 mg/h; increase by 2.5 mg/h q15 min to 5–15 mg/h</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Neuromuscular Blockade</strong></td>
+                            <td>Cisatracurium</td>
+                            <td>Start 0.5 µg/kg/min; titrate to TOF 1–2/4 (0.5–10 µg/kg/min)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Diuretics</strong></td>
+                            <td>Furosemide</td>
+                            <td>20–80 mg IV, titrate to response</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        
+        <!-- Formulas -->
+        <section id="formulas" class="tab-content">
+            <h1 class="module-title"><i class="fas fa-calculator"></i> ICU Formulas</h1>
+            
+            <div class="calculator-card">
+                <h2 class="calculator-title">Ideal Body Weight (IBW)</h2>
+                <div class="formula-card">
+                    Male: IBW = 50 kg + 2.3 kg for each inch over 5 feet<br>
+                    Female: IBW = 45.5 kg + 2.3 kg for each inch over 5 feet
+                </div>
+                <div class="formula-result" id="ibwResult">IBW: 70.0 kg</div>
+            </div>
+            
+            <div class="calculator-card">
+                <h2 class="calculator-title">Creatinine Clearance (Cockcroft-Gault)</h2>
+                <div class="formula-card">
+                    Male: CrCl = [(140 - age) × weight] / (SCr × 72)<br>
+                    Female: CrCl = 0.85 × [(140 - age) × weight] / (SCr × 72)
+                </div>
+                <div class="formula-result" id="crclResult">CrCl: 87.5 mL/min</div>
+            </div>
+            
+            <div class="calculator-card">
+                <h2 class="calculator-title">Corrected Calcium (for Albumin)</h2>
+                <div class="formula-card">
+                    Corrected Ca = Serum Ca + 0.8 × (4.0 - Albumin)
+                </div>
+                <div class="formula-result" id="caResult">Corrected Calcium: 10.0 mg/dL</div>
+            </div>
+            
+            <div class="calculator-card">
+                <h2 class="calculator-title">Anion Gap</h2>
+                <div class="form-group">
+                    <label for="naLevel">Sodium (mEq/L)</label>
+                    <input type="number" id="naLevel" value="140" step="1">
+                </div>
+                <div class="form-group">
+                    <label for="clLevel">Chloride (mEq/L)</label>
+                    <input type="number" id="clLevel" value="100" step="1">
+                </div>
+                <div class="form-group">
+                    <label for="hco3Level">Bicarbonate (mEq/L)</label>
+                    <input type="number" id="hco3Level" value="24" step="1">
+                </div>
+                
+                <button class="btn btn-primary" id="calculateAnionGap">
+                    <i class="fas fa-calculator"></i> Calculate Anion Gap
+                </button>
+                
+                <div class="formula-result" id="anionGapResult">Anion Gap: 16 mEq/L (Normal)</div>
+            </div>
+            
+            <div class="calculator-card">
+                <h2 class="calculator-title">Insulin Infusion Protocol (Reference)</h2>
+                <table class="drug-table">
+                    <thead>
+                        <tr>
+                            <th>Blood Glucose (mg/dL)</th>
+                            <th>Initial Rate (units/hr)</th>
+                            <th>Adjustment</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>&lt; 70</td>
+                            <td>Hold</td>
+                            <td>Give D50, recheck in 15 min</td>
+                        </tr>
+                        <tr>
+                            <td>70-110</td>
+                            <td>0.5-1</td>
+                            <td>Maintain, recheck in 1 hr</td>
+                        </tr>
+                        <tr>
+                            <td>111-150</td>
+                            <td>1-2</td>
+                            <td>Increase by 0.5 units/hr</td>
+                        </tr>
+                        <tr>
+                            <td>151-200</td>
+                            <td>2-4</td>
+                            <td>Increase by 1-2 units/hr</td>
+                        </tr>
+                        <tr>
+                            <td>201-250</td>
+                            <td>4-6</td>
+                            <td>Increase by 2 units/hr</td>
+                        </tr>
+                        <tr>
+                            <td>&gt; 250</td>
+                            <td>6-10</td>
+                            <td>Increase by 2-4 units/hr, check for ketones</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div class="source-ref">
+                    <i class="fas fa-book"></i> UIHC ICU insulin; Yale IIP
+                </div>
+            </div>
+        </section>
+    </main>
+    
+    <!-- Disclaimer -->
+    <div class="disclaimer">
+        <i class="fas fa-exclamation-circle"></i> FOR REFERENCE ONLY — Based on Mohamed Naeem ICU Quick Reference 2026. Verify all calculations with institutional protocols and clinical judgment. This tool does not replace professional medical advice.
+    </div>
+    
+    <script>
+        // DOM Elements
+        const themeToggle = document.getElementById('themeToggle');
+        const tabButtons = document.querySelectorAll('.tab-button');
+        const tabContents = document.querySelectorAll('.tab-content');
+        const patientInputs = document.querySelectorAll('.patient-input input, .patient-input select');
+        
+        // Patient Profile Data
+        let patient = {
+            weight: 70,
+            height: 170,
+            sex: 'male',
+            age: 55,
+            scr: 1.0,
+            albumin: 3.5
+        };
+        
+        // Initialize App
+        document.addEventListener('DOMContentLoaded', function() {
+            // Theme Toggle
+            themeToggle.addEventListener('click', function() {
+                document.body.classList.toggle('light-mode');
+                const icon = this.querySelector('i');
+                if (document.body.classList.contains('light-mode')) {
+                    icon.classList.remove('fa-moon');
+                    icon.classList.add('fa-sun');
+                } else {
+                    icon.classList.remove('fa-sun');
+                    icon.classList.add('fa-moon');
+                }
+            });
+            
+            // Tab Navigation
+            tabButtons.forEach(button => {
+                button.addEventListener('click', function() {
+                    const tabId = this.getAttribute('data-tab');
+                    
+                    // Update active tab button
+                    tabButtons.forEach(btn => btn.classList.remove('active'));
+                    this.classList.add('active');
+                    
+                    // Show active tab content
+                    tabContents.forEach(content => {
+                        content.classList.remove('active');
+                        if (content.id === tabId) {
+                            content.classList.add('active');
+                        }
+                    });
+                });
+            });
+            
+            // Patient Profile Updates
+            patientInputs.forEach(input => {
+                input.addEventListener('change', updatePatientProfile);
+                input.addEventListener('input', updatePatientProfile);
+            });
+            
+            // Initialize patient profile
+            updatePatientProfile();
+            
+            // Norepinephrine Calculator
+            initializeNECalculator();
+            
+            // Propofol Calculator
+            initializePropofolCalculator();
+            
+            // RSI Calculator
+            initializeRSICalculator();
+            
+            // Heparin Calculator
+            initializeHeparinCalculator();
+            
+            // Piperacillin-Tazobactam Calculator
+            initializePipTazCalculator();
+            
+            // Potassium Calculator
+            initializePotassiumCalculator();
+            
+            // Formula Calculators
+            initializeFormulaCalculators();
+        });
+        
+        // Update Patient Profile
+        function updatePatientProfile() {
+            patient.weight = parseFloat(document.getElementById('weight').value) || 70;
+            patient.height = parseFloat(document.getElementById('height').value) || 170;
+            patient.sex = document.getElementById('sex').value;
+            patient.age = parseFloat(document.getElementById('age').value) || 55;
+            patient.scr = parseFloat(document.getElementById('scr').value) || 1.0;
+            patient.albumin = parseFloat(document.getElementById('albumin').value) || 3.5;
+            
+            // Update weight displays
+            document.querySelectorAll('#weightDisplay, #weightDisplay3').forEach(el => {
+                el.textContent = patient.weight;
+            });
+            
+            // Update formulas
+            updateFormulas();
+        }
+        
+        // Norepinephrine Calculator
+        function initializeNECalculator() {
+            const doseInput = document.getElementById('neDose');
+            const slider = document.getElementById('neSlider');
+            const concentrationSelect = document.getElementById('neConcentration');
+            const calculateBtn = document.getElementById('calculateNE');
+            const resultDisplay = document.getElementById('neResult');
+            
+            // Sync slider with input
+            slider.addEventListener('input', function() {
+                doseInput.value = this.value;
+            });
+            
+            doseInput.addEventListener('input', function() {
+                slider.value = this.value;
+            });
+            
+            calculateBtn.addEventListener('click', function() {
+                const dose = parseFloat(doseInput.value);
+                const concentration = parseFloat(concentrationSelect.value);
+                
+                // Calculate: (dose * weight * 60) / (concentration * 1000)
+                const result = (dose * patient.weight * 60) / (concentration * 1000);
+                resultDisplay.textContent = result.toFixed(1);
+            });
+            
+            // Initial calculation
+            calculateBtn.click();
+        }
+        
+        // Propofol Calculator
+        function initializePropofolCalculator() {
+            const doseInput = document.getElementById('propofolDose');
+            const slider = document.getElementById('propofolSlider');
+            const concentrationSelect = document.getElementById('propofolConc');
+            const calculateBtn = document.getElementById('calculatePropofol');
+            const resultDisplay = document.getElementById('propofolResult');
+            
+            // Sync slider with input
+            slider.addEventListener('input', function() {
+                doseInput.value = this.value;
+            });
+            
+            doseInput.addEventListener('input', function() {
+                slider.value = this.value;
+            });
+            
+            calculateBtn.addEventListener('click', function() {
+                const dose = parseFloat(doseInput.value);
+                const concentration = parseFloat(concentrationSelect.value);
+                
+                // Calculate: (dose * weight * 60) / (concentration * 1000)
+                const result = (dose * patient.weight * 60) / (concentration * 1000);
+                resultDisplay.textContent = result.toFixed(1);
+            });
+            
+            // Initial calculation
+            calculateBtn.click();
+        }
+        
+        // RSI Calculator
+        function initializeRSICalculator() {
+            const drugSelect = document.getElementById('rsiDrug');
+            const doseInput = document.getElementById('rsiDose');
+            const calculateBtn = document.getElementById('calculateRSI');
+            const resultDisplay = document.getElementById('rsiResult');
+            
+            // Set default dose based on drug
+            drugSelect.addEventListener('change', function() {
+                switch(this.value) {
+                    case 'etomidate':
+                        doseInput.value = 0.3;
+                        break;
+                    case 'ketamine':
+                        doseInput.value = 1.5;
+                        break;
+                    case 'rocuronium':
+                        doseInput.value = 1.1;
+                        break;
+                    case 'succinylcholine':
+                        doseInput.value = 1.5;
+                        break;
+                }
+            });
+            
+            calculateBtn.addEventListener('click', function() {
+                const dose = parseFloat(doseInput.value);
+                const result = dose * patient.weight;
+                resultDisplay.textContent = result.toFixed(1);
+            });
+            
+            // Initial calculation
+            calculateBtn.click();
+        }
+        
+        // Heparin Calculator
+        function initializeHeparinCalculator() {
+            const protocolSelect = document.getElementById('heparinProtocol');
+            const unitsInput = document.getElementById('heparinUnits');
+            const volumeInput = document.getElementById('heparinVolume');
+            const rateInput = document.getElementById('heparinRate');
+            const calculateBtn = document.getElementById('calculateHeparin');
+            const resultDisplay = document.getElementById('heparinResult');
+            
+            // Set default values based on protocol
+            protocolSelect.addEventListener('change', function() {
+                switch(this.value) {
+                    case 'standard':
+                        unitsInput.value = 25000;
+                        volumeInput.value = 250;
+                        rateInput.value = 1000;
+                        break;
+                    case 'therapeutic':
+                        unitsInput.value = 25000;
+                        volumeInput.value = 250;
+                        rateInput.value = 1500;
+                        break;
+                    case 'obese':
+                        unitsInput.value = 25000;
+                        volumeInput.value = 250;
+                        rateInput.value = 1800;
+                        break;
+                }
+            });
+            
+            calculateBtn.addEventListener('click', function() {
+                const units = parseFloat(unitsInput.value);
+                const volume = parseFloat(volumeInput.value);
+                const rate = parseFloat(rateInput.value);
+                
+                // Calculate concentration and infusion rate
+                const concentration = units / volume;
+                const result = rate / concentration;
+                resultDisplay.textContent = result.toFixed(1);
+            });
+            
+            // Initial calculation
+            calculateBtn.click();
+        }
+        
+        // Piperacillin-Tazobactam Calculator
+        function initializePipTazCalculator() {
+            const doseSelect = document.getElementById('pipTazDose');
+            const renalSelect = document.getElementById('renalFunction');
+            const calculateBtn = document.getElementById('calculatePipTaz');
+            const resultDisplay = document.getElementById('pipTazResult');
+            
+            calculateBtn.addEventListener('click', function() {
+                const renalFunction = renalSelect.value;
+                let interval = 'q6h';
+                
+                // Adjust interval based on renal function
+                switch(renalFunction) {
+                    case 'moderate':
+                        interval = 'q8h';
+                        break;
+                    case 'severe':
+                        interval = 'q12h';
+                        break;
+                    case 'hd':
+                        interval = 'Post-HD';
+                        break;
+                }
+                
+                resultDisplay.textContent = interval;
+            });
+            
+            // Initial calculation
+            calculateBtn.click();
+        }
+        
+        // Potassium Calculator
+        function initializePotassiumCalculator() {
+            const levelInput = document.getElementById('kLevel');
+            const routeSelect = document.getElementById('kRoute');
+            const calculateBtn = document.getElementById('calculatePotassium');
+            const resultDisplay = document.getElementById('kResult');
+            const unitDisplay = document.getElementById('kUnit');
+            const noteDisplay = document.getElementById('kNote');
+            
+            calculateBtn.addEventListener('click', function() {
+                const level = parseFloat(levelInput.value);
+                const route = routeSelect.value;
+                
+                let dose = 0;
+                let unit = 'mEq';
+                let note = '';
+                
+                // Determine dose based on potassium level
+                if (level < 3.0) {
+                    dose = 40;
+                    note = 'Telemetry monitoring required';
+                } else if (level < 3.5) {
+                    dose = 20;
+                    note = 'Monitor ECG if central line';
+                } else if (level < 4.0) {
+                    dose = 10;
+                    note = 'Routine monitoring';
+                } else {
+                    dose = 0;
+                    note = 'No replacement needed';
+                }
+                
+                // Adjust for route
+                if (route === 'peripheral') {
+                    unit = 'mEq IV (max 10 mEq/h)';
+                    note = 'Peripheral IV: max 10 mEq/h';
+                } else if (route === 'central') {
+                    unit = 'mEq IV (max 20 mEq/h)';
+                    note = 'Central line: max 20 mEq/h with telemetry';
+                } else if (route === 'po') {
+                    dose = dose * 2; // Oral doses typically higher
+                    unit = 'mEq PO';
+                    note = 'Divide into 2-3 doses';
+                }
+                
+                resultDisplay.textContent = dose;
+                unitDisplay.textContent = unit;
+                noteDisplay.textContent = note;
+            });
+            
+            // Initial calculation
+            calculateBtn.click();
+        }
+        
+        // Formula Calculators
+        function initializeFormulaCalculators() {
+            // Update all formulas
+            function updateFormulas() {
+                // Calculate IBW
+                const heightInches = patient.height / 2.54; // Convert cm to inches
+                const heightOver5Feet = heightInches - 60; // 5 feet = 60 inches
+                let ibw = 0;
+                
+                if (patient.sex === 'male') {
+                    ibw = 50 + (2.3 * heightOver5Feet);
+                } else {
+                    ibw = 45.5 + (2.3 * heightOver5Feet);
+                }
+                
+                document.getElementById('ibwResult').textContent = `IBW: ${ibw.toFixed(1)} kg`;
+                
+                // Calculate CrCl
+                let crcl = ((140 - patient.age) * patient.weight) / (patient.scr * 72);
+                if (patient.sex === 'female') {
+                    crcl *= 0.85;
+                }
+                document.getElementById('crclResult').textContent = `CrCl: ${crcl.toFixed(1)} mL/min`;
+                
+                // Calculate corrected calcium (assuming serum Ca of 9.5 for demo)
+                const correctedCa = 9.5 + 0.8 * (4.0 - patient.albumin);
+                document.getElementById('caResult').textContent = `Corrected Calcium: ${correctedCa.toFixed(1)} mg/dL`;
+            }
+            
+            // Anion Gap Calculator
+            const calculateAnionGapBtn = document.getElementById('calculateAnionGap');
+            const anionGapResult = document.getElementById('anionGapResult');
+            
+            calculateAnionGapBtn.addEventListener('click', function() {
+                const na = parseFloat(document.getElementById('naLevel').value) || 140;
+                const cl = parseFloat(document.getElementById('clLevel').value) || 100;
+                const hco3 = parseFloat(document.getElementById('hco3Level').value) || 24;
+                
+                const anionGap = na - (cl + hco3);
+                let interpretation = '';
+                
+                if (anionGap < 8) interpretation = 'Low';
+                else if (anionGap <= 16) interpretation = 'Normal';
+                else interpretation = 'High (Consider metabolic acidosis)';
+                
+                anionGapResult.textContent = `Anion Gap: ${anionGap} mEq/L (${interpretation})`;
+            });
+            
+            // Initial calculations
+            updateFormulas();
+            calculateAnionGapBtn.click();
+            
+            // Make updateFormulas available globally
+            window.updateFormulas = updateFormulas;
+        }
+    </script>
+</body>
+</html>
